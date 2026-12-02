@@ -32,6 +32,7 @@ services:
       - "127.0.0.1:8089:8080"
 
   api:
+    image: momocontest-backend:latest
     build: ./backend
     restart: unless-stopped
     depends_on:
@@ -60,6 +61,7 @@ services:
       - "127.0.0.1:3000:80"
 
   ct-listener:
+    image: momocontest-backend:latest
     build: ./backend
     restart: unless-stopped
     depends_on:

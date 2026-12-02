@@ -187,3 +187,47 @@ def test_campaign_correlation_graph_and_human_case_workflow(api_env: TestClient)
     assert rep.status_code == 201
     assert rep.json()["approved"] is False
     assert "[.]" in rep.json()["content_md"]
+
+
+def test_manual_domain_and_collect_analyze_endpoint(api_env: TestClient, monkeypatch):
+    h = _auth_headers(api_env, "analyst", "pass1234")
+    viewer_h = _auth_headers(api_env, "viewer", "view1234")
+
+    # Tên miền chính chủ bị chặn thêm làm nghi vấn
+    bad = api_env.post("/api/domains/manual", json={"domain": "baohiemxahoi.gov.vn", "origin": "TEST"}, headers=h)
+    assert bad.status_code == 400
+
+    # Thêm tên miền thủ công mới
+    added = api_env.post("/api/domains/manual", json={"domain": "vssid-xacthuc-moi.cc", "origin": "TEST"}, headers=h)
+    assert added.status_code == 201
+    dom_id = added.json()["id"]
+    assert added.json()["lookalike_score"] >= 0.5
+
+    # Viewer không được phép chạy quét T3-4
+    assert api_env.post(f"/api/domains/{dom_id}/collect-analyze", json={"profile": "android"}, headers=viewer_h).status_code == 403
+
+    # Giả lập kết quả T3-4 để kiểm tra endpoint + audit không phụ thuộc mạng ngoài
+    import sys, types
+    fake_mod = types.ModuleType("app.services.domain_pipeline")
+
+    async def _fake_collect(db, dom, *, profile="android", run_ai=True):
+        dom.site_status = SiteStatus.ACTIVE
+        dom.status = DomainStatus.COLLECTED
+        db.flush()
+        return {
+            "snapshot_id": 999,
+            "analysis_id": None,
+            "site_status": "ACTIVE",
+            "verdict": None,
+            "risk_score": None,
+            "apk_links_found": 0,
+            "ai_note": "Đã thu thập xong Tầng 3 (stub test).",
+        }
+
+    fake_mod.collect_and_analyze_domain = _fake_collect
+    monkeypatch.setitem(sys.modules, "app.services.domain_pipeline", fake_mod)
+
+    res = api_env.post(f"/api/domains/{dom_id}/collect-analyze", json={"profile": "desktop", "run_ai": False}, headers=h)
+    assert res.status_code == 200
+    assert res.json()["scan"]["site_status"] == "ACTIVE"
+    assert res.json()["domain"]["status"] == "COLLECTED"
