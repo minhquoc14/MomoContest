@@ -1,0 +1,73 @@
+# Chạy toàn bộ hạ tầng backend Săn tận nguồn:
+#   1. cp backend/.env.example backend/.env  (điền mật khẩu & API key)
+#   2. docker compose up -d postgres certstream
+#   3. docker compose run --rm api alembic upgrade head
+#   4. docker compose run --rm api python -m app.scripts.seed
+#   5. docker compose up -d api ct-listener
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stn_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-santannguon}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - stn-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stn} -d ${POSTGRES_DB:-santannguon}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  certstream:
+    image: 0rickyy0/certstream-server-go:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8089:8080"
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stn}:${POSTGRES_PASSWORD:-stn_dev_pw}@postgres:5432/${POSTGRES_DB:-santannguon}
+      CERTSTREAM_URL: ws://certstream:8080/domains-only
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - stn-data:/app/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+  ct-listener:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      certstream:
+        condition: service_started
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stn}:${POSTGRES_PASSWORD:-stn_dev_pw}@postgres:5432/${POSTGRES_DB:-santannguon}
+      CERTSTREAM_URL: ws://certstream:8080/domains-only
+    command: ["python", "-m", "app.workers.ct_listener"]
+    volumes:
+      - stn-data:/app/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+volumes:
+  stn-pgdata:
+  stn-data:
