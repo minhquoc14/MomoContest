@@ -51,6 +51,8 @@ export interface DomainDetail extends DomainItem {
     http_status: number | null;
     title: string | null;
     site_status: string;
+    screenshot_path: string | null;
+    has_screenshot?: boolean;
     favicon_hash: string | null;
     html_sha256: string | null;
     apk_links: Array<{ url?: string; source?: string }>;
@@ -266,6 +268,34 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ status, note }),
     }),
+  addManualDomain: (domain: string, origin: DataOrigin = "LIVE") =>
+    request<DomainDetail>("/api/domains/manual", {
+      method: "POST",
+      body: JSON.stringify({ domain, origin }),
+    }),
+  collectAnalyzeDomain: (id: number, profile: "android" | "desktop" = "android", runAi = true) =>
+    request<{
+      scan: {
+        snapshot_id: number;
+        analysis_id: number | null;
+        site_status: string;
+        verdict: string | null;
+        risk_score: number | null;
+        apk_links_found: number;
+        ai_note: string | null;
+      };
+      domain: DomainDetail;
+    }>(`/api/domains/${id}/collect-analyze`, {
+      method: "POST",
+      body: JSON.stringify({ profile, run_ai: runAi }),
+    }),
+  screenshotUrl: (id: number, snapId?: number) => {
+    const tok = getToken();
+    const qs = new URLSearchParams();
+    if (tok) qs.set("token", tok);
+    if (snapId) qs.set("s", String(snapId));
+    return `/api/domains/${id}/screenshot?${qs.toString()}`;
+  },
   listApks: (params: Record<string, string | number | undefined>) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {

@@ -16,6 +16,13 @@ export function DomainsPage({ origin, canWrite }: Props) {
   const [detail, setDetail] = useState<DomainDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [manualDomain, setManualDomain] = useState("");
+  const [addingManual, setAddingManual] = useState(false);
+
+  const [scanProfile, setScanProfile] = useState<"android" | "desktop">("android");
+  const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState<string | null>(null);
+
   async function load() {
     setError(null);
     try {
@@ -39,8 +46,47 @@ export function DomainsPage({ origin, canWrite }: Props) {
 
   useEffect(() => {
     if (!selectedId) return;
+    setScanNote(null);
     api.getDomain(selectedId).then(setDetail).catch((e: Error) => setError(e.message));
   }, [selectedId]);
+
+  async function handleAddManual(e: React.FormEvent) {
+    e.preventDefault();
+    if (!manualDomain.trim()) return;
+    setAddingManual(true);
+    setError(null);
+    try {
+      const created = await api.addManualDomain(manualDomain.trim(), origin || "LIVE");
+      setManualDomain("");
+      await load();
+      setSelectedId(created.id);
+      setDetail(created);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thêm được tên miền.");
+    } finally {
+      setAddingManual(false);
+    }
+  }
+
+  async function handleCollectAnalyze() {
+    if (!detail) return;
+    setScanning(true);
+    setError(null);
+    setScanNote(null);
+    try {
+      const res = await api.collectAnalyzeDomain(detail.id, scanProfile, true);
+      setDetail(res.domain);
+      setScanNote(
+        res.scan.ai_note ||
+          `Thu thập & phân tích xong: trạng thái ${res.scan.site_status}, kết luận ${res.scan.verdict || "chưa có"}, phát hiện ${res.scan.apk_links_found} link APK.`
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Thu thập & đánh giá Tầng 3–4 thất bại.");
+    } finally {
+      setScanning(false);
+    }
+  }
 
   async function markStatus(id: number, nextStatus: string) {
     try {
@@ -56,7 +102,8 @@ export function DomainsPage({ origin, canWrite }: Props) {
   return (
     <>
       {error && <div className="alert alert-error">{error}</div>}
-      <div className="card">
+
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
         <form
           className="form-row"
           onSubmit={(e) => {
@@ -87,6 +134,22 @@ export function DomainsPage({ origin, canWrite }: Props) {
           <button className="btn btn-primary" type="submit">Lọc danh sách</button>
           <span className="badge" style={{ marginLeft: "auto" }}>Tổng: {total}</span>
         </form>
+
+        {canWrite && (
+          <form onSubmit={handleAddManual} className="form-row" style={{ borderTop: "1px solid var(--color-border)", paddingTop: "var(--space-3)" }}>
+            <input
+              className="input mono"
+              style={{ flex: 1, minWidth: 200 }}
+              value={manualDomain}
+              onChange={(e) => setManualDomain(e.target.value)}
+              placeholder="Thêm tên miền thủ công để quét trực tiếp (vd: example.com)"
+              aria-label="Thêm tên miền thủ công"
+            />
+            <button className="btn" type="submit" disabled={addingManual}>
+              {addingManual ? "Đang thêm..." : "Thêm tên miền"}
+            </button>
+          </form>
+        )}
       </div>
 
       <div className="split-grid">
@@ -94,7 +157,7 @@ export function DomainsPage({ origin, canWrite }: Props) {
           {items.length === 0 ? (
             <div style={{ padding: "var(--space-5)" }}>
               <div className="empty-state">
-                Chưa có tên miền khớp bộ lọc. Chạy <code className="mono">ct_listener</code> hoặc đổi bộ lọc nguồn dữ liệu sang DEMO.
+                Chưa có tên miền khớp bộ lọc. Bật <code className="mono">ct-listener</code> hoặc đổi bộ lọc nguồn dữ liệu.
               </div>
             </div>
           ) : (
@@ -131,7 +194,7 @@ export function DomainsPage({ origin, canWrite }: Props) {
 
         <div className="card">
           {!detail ? (
-            <div className="empty-state">Chọn một tên miền ở bảng bên trái để xem bằng chứng Tầng 2–4.</div>
+            <div className="empty-state">Chọn một tên miền ở bảng bên trái để xem bằng chứng hoặc chạy quét Tầng 3–4.</div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
               <div className="card-head" style={{ marginBottom: 0 }}>
@@ -141,6 +204,37 @@ export function DomainsPage({ origin, canWrite }: Props) {
                   <OriginBadge origin={detail.data_origin} />
                 </div>
               </div>
+
+              {canWrite && (
+                <div className="evidence-item">
+                  <div className="form-row" style={{ justifyContent: "space-between" }}>
+                    <div className="form-row">
+                      <select
+                        className="select input-inline"
+                        value={scanProfile}
+                        onChange={(e) => setScanProfile(e.target.value as "android" | "desktop")}
+                        aria-label="Hồ sơ trình duyệt thu thập"
+                        disabled={scanning}
+                      >
+                        <option value="android">Giả lập Android</option>
+                        <option value="desktop">Trình duyệt Desktop</option>
+                      </select>
+                      <button
+                        className="btn btn-primary"
+                        onClick={handleCollectAnalyze}
+                        disabled={scanning}
+                      >
+                        {scanning ? "Đang quét T3–4..." : "Thu thập & Đánh giá (T3–4)"}
+                      </button>
+                    </div>
+                  </div>
+                  {scanNote && (
+                    <div className="alert alert-info" style={{ marginTop: 10 }}>
+                      {scanNote}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <dl className="detail-kv">
                 <dt>Thương hiệu nghi nhái</dt>
@@ -161,6 +255,11 @@ export function DomainsPage({ origin, canWrite }: Props) {
                   <dl className="detail-kv">
                     <dt>Tiêu đề trang</dt>
                     <dd>{detail.latest_snapshot.title || "—"}</dd>
+                    <dt>HTTP / Trạng thái</dt>
+                    <dd className="mono">
+                      {detail.latest_snapshot.http_status ?? "—"} · {detail.latest_snapshot.site_status}
+                      {detail.latest_snapshot.error ? ` (${detail.latest_snapshot.error})` : ""}
+                    </dd>
                     <dt>IP / ASN</dt>
                     <dd className="mono">
                       {(detail.latest_snapshot.infra?.ips || []).join(", ") || "—"}
@@ -175,6 +274,15 @@ export function DomainsPage({ origin, canWrite }: Props) {
                         : "Không thấy"}
                     </dd>
                   </dl>
+                  {detail.latest_snapshot.has_screenshot && (
+                    <figure style={{ margin: "12px 0 0", border: "1px solid var(--color-border)", borderRadius: "var(--radius-sm)", overflow: "hidden" }}>
+                      <img
+                        src={api.screenshotUrl(detail.id, detail.latest_snapshot.id)}
+                        alt={`Ảnh chụp màn hình trang ${detail.defanged}`}
+                        style={{ display: "block", width: "100%", height: "auto" }}
+                      />
+                    </figure>
+                  )}
                 </div>
               )}
 
