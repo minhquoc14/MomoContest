@@ -1,0 +1,137 @@
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
+/* Hallmark · macrostructure: Workbench · genre: modern-minimal · theme: Cobalt · nav: N3 Side-rail · footer: none (app shell) */
+/* Audience: Chuyên viên Threat Intelligence & Giám khảo cuộc thi · Use case: Giám sát tên miền giả mạo, phân tích APK, đồ thị hạ tầng, duyệt vụ việc · Tone: Technical, utilitarian */
+
+:root {
+  /* Paper & surfaces (Cobalt — light crisp paper, never warm cream) */
+  --color-paper: #f6f8fb;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef2f7;
+  --color-surface-hover: #f1f5f9;
+  --color-rail: #0f172a;
+  --color-rail-surface: #1e293b;
+  --color-rail-border: #334155;
+  --color-rail-text: #e2e8f0;
+  --color-rail-muted: #94a3b8;
+
+  /* Ink */
+  --color-ink: #0f172a;
+  --color-ink-secondary: #334155;
+  --color-ink-muted: #64748b;
+
+  /* Borders */
+  --color-border: #dbe3ee;
+  --color-border-strong: #cbd5e1;
+
+  /* Brand & interactive accent (Cobalt blue) */
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-accent-soft: #eff6ff;
+  --color-accent-border: #bfdbfe;
+  --color-focus: #2563eb;
+
+  /* Semantic threat & verification tokens */
+  --color-critical: #b91c1c;
+  --color-critical-bg: #fef2f2;
+  --color-critical-border: #fecaca;
+  --color-high: #c2410c;
+  --color-high-bg: #fff7ed;
+  --color-high-border: #fed7aa;
+  --color-medium: #a16207;
+  --color-medium-bg: #fefce8;
+  --color-medium-border: #fde68a;
+  --color-low: #15803d;
+  --color-low-bg: #f0fdf4;
+  --color-low-border: #bbf7d0;
+  --color-info: #0369a1;
+  --color-info-bg: #f0f9ff;
+  --color-info-border: #bae6fd;
+
+  /* Graph node & edge tokens */
+  --graph-domain: #1d4ed8;
+  --graph-apk: #b91c1c;
+  --graph-ip: #0f766e;
+  --graph-c2: #9333ea;
+  --graph-cert: #b45309;
+  --graph-other: #475569;
+  --graph-edge-strong: #b91c1c;
+  --graph-edge-medium: #1d4ed8;
+  --graph-edge-weak: #94a3b8;
+
+  /* Typography */
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Spacing & radii */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-sans);
+  font-size: inherit;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

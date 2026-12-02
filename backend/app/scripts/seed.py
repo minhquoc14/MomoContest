@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from app.core.db import session_scope
+from app.core.db import Base, engine, session_scope
 from app.core.security import hash_password
 from app.models import AppSetting, Brand, OfficialApp, OfficialDomain, Role, User
 from app.services.brand_seed import BRANDS, PLAY_VERIFIED_ON
@@ -20,6 +20,8 @@ DEFAULT_SCAN_LIMITS = {"max_candidates": 10, "lookback_days": 30, "lookalike_thr
 
 
 def seed() -> None:
+    if str(engine.url).startswith("sqlite"):
+        Base.metadata.create_all(engine)
     verified_at = datetime.fromisoformat(PLAY_VERIFIED_ON).replace(tzinfo=timezone.utc)
     with session_scope() as db:
         for b in BRANDS:
