@@ -1,9 +1,11 @@
-# Chạy toàn bộ hạ tầng backend Săn tận nguồn:
+# Chạy toàn bộ hệ thống Săn tận nguồn (Postgres + Certstream + FastAPI + CT Listener + Frontend):
 #   1. cp backend/.env.example backend/.env  (điền mật khẩu & API key)
-#   2. docker compose up -d postgres certstream
+#   2. docker compose up -d --build postgres certstream
 #   3. docker compose run --rm api alembic upgrade head
 #   4. docker compose run --rm api python -m app.scripts.seed
-#   5. docker compose up -d api ct-listener
+#   5. (tuỳ chọn dữ liệu mẫu gắn nhãn DEMO) docker compose run --rm api python -m app.scripts.seed_demo
+#   6. docker compose up -d --build api frontend ct-listener
+#   -> Giao diện web: http://127.0.0.1:3000  |  Swagger API: http://127.0.0.1:8000/docs
 
 services:
   postgres:
@@ -41,12 +43,21 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stn}:${POSTGRES_PASSWORD:-stn_dev_pw}@postgres:5432/${POSTGRES_DB:-santannguon}
       CERTSTREAM_URL: ws://certstream:8080/domains-only
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - stn-data:/app/data
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:80"
 
   ct-listener:
     build: ./backend
